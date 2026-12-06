@@ -2,19 +2,13 @@ package domain
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/repository"
-)
-
-var (
-	ErrInvalidAvailableSeats = errors.New("available seats must be >= 1")
-	ErrInvalidDepartureTime  = errors.New("departure time must be in the future")
-	ErrInvalidPoints         = errors.New("from and to points must be different")
-	ErrInvalidClientID       = errors.New("invalid client ID")
 )
 
 type CreateTripRequest struct {
@@ -48,16 +42,16 @@ func (d Domain) CreateTrip(
 		DepartureTime:  req.DepartureTime,
 		AvailableSeats: req.AvailableSeats}
 	if req.AvailableSeats < 1 {
-		return noValidResponse, ErrInvalidAvailableSeats
+		return noValidResponse, fmt.Errorf("available seats: (%d): %w", req.AvailableSeats, apperr.ErrInvalidAvailableSeats)
 	}
 	if req.DepartureTime.Before(time.Now()) {
-		return noValidResponse, ErrInvalidDepartureTime
+		return noValidResponse, fmt.Errorf("departure time: (%s): %w", req.DepartureTime, apperr.ErrInvalidDepartureTime)
 	}
 	if req.FromPoint == req.ToPoint {
-		return noValidResponse, ErrInvalidPoints
+		return noValidResponse, fmt.Errorf("from point: (%s), to point: (%s): %w", req.FromPoint, req.ToPoint, apperr.ErrInvalidPoints)
 	}
 	if req.ClientID == uuid.Nil {
-		return noValidResponse, ErrInvalidClientID
+		return noValidResponse, fmt.Errorf("client id: (%s): %w", req.ClientID, apperr.ErrInvalidClientID)
 	}
 
 	tripID := uuid.New()
@@ -74,7 +68,7 @@ func (d Domain) CreateTrip(
 
 	createdTrip, err := d.Repository.CreateTrip(ctx, tx, trip)
 	if err != nil {
-		return CreateTripResponse{}, err
+		return CreateTripResponse{}, fmt.Errorf("failed create Trip, %w", err)
 	}
 
 	tripHistoryID := uuid.New()
@@ -88,7 +82,7 @@ func (d Domain) CreateTrip(
 
 	err = d.Repository.CreateTripHistory(ctx, tx, tripHistory)
 	if err != nil {
-		return CreateTripResponse{}, err
+		return CreateTripResponse{}, fmt.Errorf("failed create TripHistory, %w", err)
 	}
 
 	response := CreateTripResponse(createdTrip)

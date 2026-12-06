@@ -1,10 +1,13 @@
 package api
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
+	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/service"
 )
 
@@ -38,8 +41,15 @@ func (s *Server) GetTrip(c *fiber.Ctx) error {
 			TripID: tripUUID,
 		})
 	if err != nil {
-		// TODO: add error mapping
-		return fiber.NewError(fiber.StatusInternalServerError, "internal server error")
+		log.Errorw("usecase.GetTrip", err)
+		switch {
+		//404
+		case errors.Is(err, apperr.ErrNotFound):
+			return fiber.NewError(fiber.StatusNotFound, apperr.ErrNotFound.Error())
+		//500
+		default:
+			return fiber.NewError(fiber.StatusInternalServerError, "Something wrong")
+		}
 	}
 
 	return c.Status(fiber.StatusOK).JSON(GetTripResponse{

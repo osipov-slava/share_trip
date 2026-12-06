@@ -2,13 +2,12 @@ package api
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
-	"job4j.ru/share_trip/internal/domain"
+	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/service"
 )
 
@@ -46,18 +45,21 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 	res, err := s.Service.CreateTrip(c.Context(),
 		service.CreateTripRequest(req))
 	if err != nil {
-		log.Errorw("s.Service.CreateTrip", err)
-		if errors.Is(err, domain.ErrInvalidAvailableSeats) ||
-			errors.Is(err, domain.ErrInvalidDepartureTime) ||
-			errors.Is(err, domain.ErrInvalidPoints) ||
-			errors.Is(err, domain.ErrInvalidClientID) {
-			msg := err.Error()
-			if i := strings.LastIndex(msg, ": "); i != -1 {
-				msg = msg[i+2:]
-			}
-			return fiber.NewError(fiber.StatusBadRequest, msg)
+		log.Errorw("usecase.CreateTrip", err)
+		switch {
+		// 400
+		case errors.Is(err, apperr.ErrInvalidAvailableSeats):
+			return fiber.NewError(fiber.StatusBadRequest, apperr.ErrInvalidAvailableSeats.Error())
+		case errors.Is(err, apperr.ErrInvalidDepartureTime):
+			return fiber.NewError(fiber.StatusBadRequest, apperr.ErrInvalidDepartureTime.Error())
+		case errors.Is(err, apperr.ErrInvalidPoints):
+			return fiber.NewError(fiber.StatusBadRequest, apperr.ErrInvalidPoints.Error())
+		case errors.Is(err, apperr.ErrInvalidClientID):
+			return fiber.NewError(fiber.StatusBadRequest, apperr.ErrInvalidClientID.Error())
+		//500
+		default:
+			return fiber.NewError(fiber.StatusInternalServerError, "Something wrong")
 		}
-		return fiber.NewError(fiber.StatusInternalServerError, "internal server error")
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(CreateTripResponse(res))

@@ -25,7 +25,7 @@ func (s *Service) MoveTripDraftToPublish(
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*MoveTripDraftToPublishModelResponse, error) {
 		resp, err := s.Domain.MoveTripDraftToPublish(ctx, tx, domain.MoveTripDraftToPublishModelRequest(request))
 		if err != nil {
-			return nil, fmt.Errorf("usecase.CreateTrip: %w", err)
+			return nil, err
 		}
 
 		return &MoveTripDraftToPublishModelResponse{
