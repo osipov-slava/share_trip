@@ -18,6 +18,8 @@ help:
 	@echo "  make fmt           - Format Go code"
 	@echo "  make lint          - Run golangci-lint"
 	@echo "  make test          - Run tests"
+	@echo "  make coverage      - Run tests with coverage report (text)"
+	@echo "  make coverage-html - Run tests with coverage report (HTML)"
 	@echo "  make check         - Run all checks (fmt + lint + test)"
 	@echo ""
 	@echo "  make build         - Build the application"
@@ -49,6 +51,18 @@ lint:
 .PHONY: test
 test:
 	$(GO) test ./...
+
+.PHONY: coverage
+coverage:
+	$(GO) clean -testcache
+	$(GO) test -count=1 -cover -coverpkg=./internal/... ./internal/api/...
+
+.PHONY: coverage-html
+coverage-html:
+	$(GO) clean -testcache
+	$(GO) test -count=1 -coverprofile=coverage.out -coverpkg=./internal/... ./internal/api/...
+	$(GO) tool cover -html coverage.out -o coverage.html
+	@echo "Coverage report saved to coverage.html"
 
 .PHONY: build
 build:
