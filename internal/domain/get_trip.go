@@ -2,11 +2,9 @@ package domain
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 type GetTripRequest struct {
@@ -30,9 +28,6 @@ func (d *Domain) GetTrip(
 ) (GetTripResponse, error) {
 	trip, err := d.Repository.GetTrip(ctx, req.TripID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return GetTripResponse{}, err
-		}
 		return GetTripResponse{}, err
 	}
 

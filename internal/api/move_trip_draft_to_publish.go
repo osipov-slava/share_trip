@@ -1,8 +1,12 @@
 package api
 
 import (
+	"errors"
+
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
+	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/service"
 )
 
@@ -24,7 +28,21 @@ func (s *Server) MoveTripDraftToPublish(c *fiber.Ctx) error {
 	res, err := s.Service.MoveTripDraftToPublish(c.Context(),
 		service.MoveTripDraftToPublishModelRequest(req))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		log.Errorw("usecase.MoveTripDraftToPublish", err)
+		switch {
+		//403
+		case errors.Is(err, apperr.ErrForbiddenClientId):
+			return fiber.NewError(fiber.StatusForbidden, apperr.ErrForbiddenClientId.Error())
+		//404
+		case errors.Is(err, apperr.ErrNotFound):
+			return fiber.NewError(fiber.StatusNotFound, apperr.ErrNotFound.Error())
+		//409
+		case errors.Is(err, apperr.ErrTransitionStatus):
+			return fiber.NewError(fiber.StatusConflict, apperr.ErrTransitionStatus.Error())
+		//500
+		default:
+			return fiber.NewError(fiber.StatusInternalServerError, "Something wrong")
+		}
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(MoveTripDraftToPublishModelResponse(*res))

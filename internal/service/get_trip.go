@@ -2,11 +2,9 @@ package service
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"job4j.ru/share_trip/internal/domain"
 )
 
@@ -31,9 +29,6 @@ func (s *Service) GetTrip(
 ) (GetTripResponse, error) {
 	trip, err := s.Domain.GetTrip(ctx, domain.GetTripRequest(request))
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return GetTripResponse{}, err
-		}
 		return GetTripResponse{}, err
 	}
 

@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"job4j.ru/share_trip/internal/domain"
+	"job4j.ru/share_trip/internal/repository"
 )
 
 type MoveTripDraftToPublishModelRequest struct {
@@ -23,10 +26,32 @@ func (s *Service) MoveTripDraftToPublish(
 	request MoveTripDraftToPublishModelRequest,
 ) (*MoveTripDraftToPublishModelResponse, error) {
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*MoveTripDraftToPublishModelResponse, error) {
-		resp, err := s.Domain.MoveTripDraftToPublish(ctx, tx, domain.MoveTripDraftToPublishModelRequest(request))
+		resp, tripHistoryID, err := s.Domain.MoveTripDraftToPublish(ctx, tx, domain.MoveTripDraftToPublishModelRequest(request))
 		if err != nil {
-			return nil, fmt.Errorf("usecase.CreateTrip: %w", err)
+			return nil, err
 		}
+
+		// transaction outbox
+		payload, err := json.Marshal(map[string]string{
+			"task": resp.ID.String(),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("domain.MoveTripDraftToPublish json.Marshal: %w", err)
+		}
+
+		outboxEvent := repository.OutboxEvent{
+			ID:          tripHistoryID,
+			EventName:   "trip_published",
+			AggregateID: resp.ID,
+			Payload:     string(payload), // `{"task":"..."}`
+			CreatedAt:   time.Now(),
+		}
+
+		err = s.Repository.CreateOutboxEvent(ctx, tx, outboxEvent)
+		if err != nil {
+			return nil, fmt.Errorf("failed create OutboxEvent, %w", err)
+		}
+		// end transaction outbox
 
 		return &MoveTripDraftToPublishModelResponse{
 			ID: resp.ID,

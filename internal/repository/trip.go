@@ -2,10 +2,14 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
+	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"job4j.ru/share_trip/internal/apperr"
 )
 
 type Trip struct {
@@ -37,7 +41,10 @@ func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (Trip, error) {
 		&trip.CreatedAt,
 	)
 	if err != nil {
-		return Trip{}, err
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Trip{}, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
+		}
+		return Trip{}, fmt.Errorf("querying trip %d: %w", id, err)
 	}
 	return trip, nil
 }
@@ -71,7 +78,11 @@ func (r *RepoPg) CreateTrip(
 		&result.Status,
 		&result.CreatedAt,
 	)
-	return result, err
+	if err != nil {
+		log.Debug("db error", "err", err, "op", "CreateTrip")
+		return Trip{}, apperr.ErrCreateFailed
+	}
+	return result, nil
 }
 
 func (r *RepoPg) GetForUpdateByID(
@@ -97,9 +108,13 @@ func (r *RepoPg) GetForUpdateByID(
 		&trip.CreatedAt,
 	)
 	if err != nil {
-		return Trip{}, err
+		log.Debug("db error", "err", err, "op", "GetForUpdateByID")
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Trip{}, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
+		}
+		return Trip{}, apperr.ErrUpdateFailed
 	}
-	return trip, err
+	return trip, nil
 }
 
 func (r *RepoPg) Update(
@@ -126,5 +141,9 @@ func (r *RepoPg) Update(
 		&result.Status,
 		&result.CreatedAt,
 	)
-	return result, err
+	if err != nil {
+		log.Debug("db error", "err", err, "op", "Update")
+		return Trip{}, apperr.ErrUpdateFailed
+	}
+	return trip, nil
 }
