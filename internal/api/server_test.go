@@ -23,6 +23,7 @@ var (
 	testDB        *sql.DB
 	testPool      *pgxpool.Pool
 	testApp       *fiber.App
+	testServer    *api.Server
 	testContainer *postgres.PostgresContainer
 )
 
@@ -71,10 +72,10 @@ func TestMain(m *testing.M) {
 	}
 
 	repo := repository.NewRepoPg(testPool)
-	server := api.NewServer(repo, testPool)
+	testServer = api.NewServer(repo, testPool)
 
 	testApp = fiber.New()
-	server.Route(testApp.Group(""))
+	testServer.Route(testApp.Group(""))
 
 	code := m.Run()
 

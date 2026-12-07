@@ -62,5 +62,5 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(CreateTripResponse(res))
+	return c.Status(fiber.StatusCreated).JSON(CreateTripResponse(*res))
 }

@@ -23,7 +23,7 @@ type Trip struct {
 	CreatedAt      time.Time
 }
 
-func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (Trip, error) {
+func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (*Trip, error) {
 	var trip Trip
 	err := r.pool.QueryRow(
 		ctx,
@@ -42,18 +42,18 @@ func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (Trip, error) {
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Trip{}, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
+			return nil, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
 		}
-		return Trip{}, fmt.Errorf("querying trip %d: %w", id, err)
+		return nil, fmt.Errorf("querying trip %d: %w", id, err)
 	}
-	return trip, nil
+	return &trip, nil
 }
 
 func (r *RepoPg) CreateTrip(
 	ctx context.Context,
 	tx pgx.Tx,
 	trip Trip,
-) (Trip, error) {
+) (*Trip, error) {
 	var result Trip
 	err := tx.QueryRow(
 		ctx,
@@ -80,16 +80,16 @@ func (r *RepoPg) CreateTrip(
 	)
 	if err != nil {
 		log.Debug("db error", "err", err, "op", "CreateTrip")
-		return Trip{}, apperr.ErrCreateFailed
+		return nil, apperr.ErrCreateFailed
 	}
-	return result, nil
+	return &result, nil
 }
 
 func (r *RepoPg) GetForUpdateByID(
 	ctx context.Context,
 	tx pgx.Tx,
 	id uuid.UUID,
-) (Trip, error) {
+) (*Trip, error) {
 	var trip Trip
 	err := tx.QueryRow(
 		ctx,
@@ -110,18 +110,18 @@ func (r *RepoPg) GetForUpdateByID(
 	if err != nil {
 		log.Debug("db error", "err", err, "op", "GetForUpdateByID")
 		if errors.Is(err, pgx.ErrNoRows) {
-			return Trip{}, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
+			return nil, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
 		}
-		return Trip{}, apperr.ErrUpdateFailed
+		return nil, apperr.ErrUpdateFailed
 	}
-	return trip, nil
+	return &trip, nil
 }
 
 func (r *RepoPg) Update(
 	ctx context.Context,
 	tx pgx.Tx,
 	trip Trip,
-) (Trip, error) {
+) (*Trip, error) {
 	var result Trip
 	err := tx.QueryRow(
 		ctx,
@@ -143,7 +143,7 @@ func (r *RepoPg) Update(
 	)
 	if err != nil {
 		log.Debug("db error", "err", err, "op", "Update")
-		return Trip{}, apperr.ErrUpdateFailed
+		return nil, apperr.ErrUpdateFailed
 	}
-	return trip, nil
+	return &trip, nil
 }

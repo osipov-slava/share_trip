@@ -9,27 +9,34 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"job4j.ru/share_trip/internal/api"
+	"job4j.ru/share_trip/internal/domain"
+	"job4j.ru/share_trip/internal/repository"
 )
 
 func TestServer_MoveTripDraftToPublish(t *testing.T) {
 	t.Run("success - перевод поездки из черновика в опубликовано", func(t *testing.T) {
-		// 1. Создаём поездку
-		payload := api.CreateTripRequest{
-			ClientID:  uuid.New(),
-			FromPoint: "From City(MoveTripDraftToPublish)",
-			ToPoint:   "To City",
-			// Глубина разрядов после точки отличается в приложении и БД
-			DepartureTime:  time.Now().AddDate(0, 0, 1).Truncate(time.Millisecond),
+		// 1. Создаём поездку в репозитории
+		now := time.Now().Truncate(time.Millisecond)
+
+		trip := repository.Trip{
+			ID:             uuid.New(),
+			ClientID:       uuid.New(),
+			FromPoint:      "From City(MoveTripDraftToPublish)",
+			ToPoint:        "To City",
+			DepartureTime:  now.AddDate(0, 0, 1),
 			AvailableSeats: 3,
+			Status:         domain.TripStatusDraft,
+			CreatedAt:      now,
 		}
 
-		resp := doRequest(t, testApp, http.MethodPost, "/trip/create", payload)
-		require.Equal(t, http.StatusCreated, resp.StatusCode)
+		tx, err := testPool.Begin(t.Context())
+		require.NoError(t, err)
+		defer func() { _ = tx.Rollback(t.Context()) }()
 
-		respBody := readResponse(t, resp)
-
-		var gotTrip api.CreateTripResponse
-		require.NoError(t, json.Unmarshal(respBody, &gotTrip))
+		gotTrip, err := testServer.Repository.CreateTrip(t.Context(), tx, trip)
+		require.NoError(t, err)
+		require.NotNil(t, gotTrip)
+		require.NoError(t, tx.Commit(t.Context()))
 
 		// 2. Публикуем поездку
 		payloadPublish := api.MoveTripDraftToPublishModelRequest{
