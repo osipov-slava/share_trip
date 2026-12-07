@@ -34,24 +34,18 @@ func (d Domain) CreateTrip(
 	ctx context.Context,
 	tx pgx.Tx,
 	req CreateTripRequest,
-) (CreateTripResponse, error) {
-	noValidResponse := CreateTripResponse{
-		ClientID:       req.ClientID,
-		FromPoint:      req.FromPoint,
-		ToPoint:        req.ToPoint,
-		DepartureTime:  req.DepartureTime,
-		AvailableSeats: req.AvailableSeats}
+) (*CreateTripResponse, error) {
 	if req.AvailableSeats < 1 {
-		return noValidResponse, fmt.Errorf("available seats: (%d): %w", req.AvailableSeats, apperr.ErrInvalidAvailableSeats)
+		return nil, fmt.Errorf("available seats: (%d): %w", req.AvailableSeats, apperr.ErrInvalidAvailableSeats)
 	}
 	if req.DepartureTime.Before(time.Now()) {
-		return noValidResponse, fmt.Errorf("departure time: (%s): %w", req.DepartureTime, apperr.ErrInvalidDepartureTime)
+		return nil, fmt.Errorf("departure time: (%s): %w", req.DepartureTime, apperr.ErrInvalidDepartureTime)
 	}
 	if req.FromPoint == req.ToPoint {
-		return noValidResponse, fmt.Errorf("from point: (%s), to point: (%s): %w", req.FromPoint, req.ToPoint, apperr.ErrInvalidPoints)
+		return nil, fmt.Errorf("from point: (%s), to point: (%s): %w", req.FromPoint, req.ToPoint, apperr.ErrInvalidPoints)
 	}
 	if req.ClientID == uuid.Nil {
-		return noValidResponse, fmt.Errorf("client id: (%s): %w", req.ClientID, apperr.ErrInvalidClientID)
+		return nil, fmt.Errorf("client id: (%s): %w", req.ClientID, apperr.ErrInvalidClientID)
 	}
 
 	tripID := uuid.New()
@@ -68,7 +62,7 @@ func (d Domain) CreateTrip(
 
 	createdTrip, err := d.Repository.CreateTrip(ctx, tx, trip)
 	if err != nil {
-		return CreateTripResponse{}, fmt.Errorf("failed create Trip, %w", err)
+		return nil, fmt.Errorf("failed create Trip, %w", err)
 	}
 
 	tripHistoryID := uuid.New()
@@ -82,9 +76,17 @@ func (d Domain) CreateTrip(
 
 	err = d.Repository.CreateTripHistory(ctx, tx, tripHistory)
 	if err != nil {
-		return CreateTripResponse{}, fmt.Errorf("failed create TripHistory, %w", err)
+		return nil, fmt.Errorf("failed create TripHistory, %w", err)
 	}
 
-	response := CreateTripResponse(createdTrip)
-	return response, nil
+	return &CreateTripResponse{
+		ID:             createdTrip.ID,
+		ClientID:       createdTrip.ClientID,
+		FromPoint:      createdTrip.FromPoint,
+		ToPoint:        createdTrip.ToPoint,
+		DepartureTime:  createdTrip.DepartureTime,
+		AvailableSeats: createdTrip.AvailableSeats,
+		Status:         createdTrip.Status,
+		CreatedAt:      createdTrip.CreatedAt,
+	}, nil
 }

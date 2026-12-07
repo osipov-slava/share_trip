@@ -46,7 +46,7 @@ func (d *Domain) MoveTripDraftToPublish(
 	draftStatus := string(trip.Status) // memo previous value
 	trip.Status = TripStatusPublished
 
-	updatedTrip, err := d.Repository.Update(ctx, tx, trip)
+	updatedTrip, err := d.Repository.Update(ctx, tx, *trip)
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
