@@ -5,6 +5,6 @@ const (
 	TripStatusPublished       = "published"
 	TripStatusPartiallyFilled = "partially filled"
 	TripStatusFull            = "full"
-	TripStatusCancelled       = "cancelled"
+	TripStatusCancelled       = "canceled"
 	TripStatusCompleted       = "completed"
 )

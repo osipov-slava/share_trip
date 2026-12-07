@@ -10,4 +10,5 @@ var (
 
 	ErrForbiddenClientId = errors.New("client is not owner this record")
 	ErrTransitionStatus  = errors.New("сan not change status")
+	ErrDuplicateAction   = errors.New("action already taken")
 )

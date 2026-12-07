@@ -37,7 +37,7 @@ func (d *Domain) MoveTripDraftToPublish(
 	if trip.Status == TripStatusPublished {
 		return &MoveTripDraftToPublishModelResponse{
 			ID: trip.ID,
-		}, uuid.Nil, nil
+		}, uuid.Nil, fmt.Errorf("trip %s already chosen status : %w", req.ID, apperr.ErrDuplicateAction)
 	}
 
 	if trip.Status != TripStatusDraft {

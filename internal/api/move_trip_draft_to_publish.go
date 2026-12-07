@@ -27,9 +27,13 @@ func (s *Server) MoveTripDraftToPublish(c *fiber.Ctx) error {
 
 	res, err := s.Service.MoveTripDraftToPublish(c.Context(),
 		service.MoveTripDraftToPublishModelRequest(req))
+
 	if err != nil {
 		log.Errorw("usecase.MoveTripDraftToPublish", err)
 		switch {
+		//204
+		case errors.Is(err, apperr.ErrDuplicateAction):
+			return fiber.NewError(fiber.StatusNoContent, apperr.ErrDuplicateAction.Error())
 		//403
 		case errors.Is(err, apperr.ErrForbiddenClientId):
 			return fiber.NewError(fiber.StatusForbidden, apperr.ErrForbiddenClientId.Error())
