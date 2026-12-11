@@ -10,17 +10,17 @@ import (
 	"job4j.ru/share_trip/internal/service"
 )
 
-type MoveTripDraftToPublishModelRequest struct {
+type MoveTripDraftToPublishRequest struct {
 	ID       uuid.UUID `json:"id"`
 	ClientID uuid.UUID `json:"client_id"`
 }
 
-type MoveTripDraftToPublishModelResponse struct {
+type MoveTripDraftToPublishResponse struct {
 	ID uuid.UUID `json:"id"`
 }
 
 func (s *Server) MoveTripDraftToPublish(c *fiber.Ctx) error {
-	var req MoveTripDraftToPublishModelRequest
+	var req MoveTripDraftToPublishRequest
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid JSON body")
 	}
@@ -45,5 +45,5 @@ func (s *Server) MoveTripDraftToPublish(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.Status(fiber.StatusCreated).JSON(MoveTripDraftToPublishModelResponse(*res))
+	return c.Status(fiber.StatusCreated).JSON(MoveTripDraftToPublishResponse(res))
 }

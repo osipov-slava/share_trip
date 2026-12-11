@@ -22,16 +22,16 @@ type GetTripResponse struct {
 	CreatedAt      time.Time
 }
 
-func (d *Domain) GetTrip(
+func (d Domain) GetTrip(
 	ctx context.Context,
 	req GetTripRequest,
-) (*GetTripResponse, error) {
+) (GetTripResponse, error) {
 	trip, err := d.Repository.GetTrip(ctx, req.TripID)
 	if err != nil {
-		return nil, err
+		return GetTripResponse{}, err
 	}
 
-	return &GetTripResponse{
+	return GetTripResponse{
 		ID:             trip.ID,
 		ClientID:       trip.ClientID,
 		FromPoint:      trip.FromPoint,

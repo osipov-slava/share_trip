@@ -24,9 +24,9 @@ type MoveTripDraftToPublishModelResponse struct {
 func (s *Service) MoveTripDraftToPublish(
 	ctx context.Context,
 	request MoveTripDraftToPublishModelRequest,
-) (*MoveTripDraftToPublishModelResponse, error) {
+) (MoveTripDraftToPublishModelResponse, error) {
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*MoveTripDraftToPublishModelResponse, error) {
-		resp, tripHistoryID, err := s.Domain.MoveTripDraftToPublish(ctx, tx, domain.MoveTripDraftToPublishModelRequest(request))
+		resp, tripHistoryID, err := s.Domain.MoveTripDraftToPublish(ctx, tx, domain.MoveTripDraftToPublishRequest(request))
 		if err != nil {
 			return nil, err
 		}
@@ -59,10 +59,10 @@ func (s *Service) MoveTripDraftToPublish(
 	})
 
 	if err != nil {
-		return nil, fmt.Errorf("failed in transaction: %w", err)
+		return MoveTripDraftToPublishModelResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
-	return &MoveTripDraftToPublishModelResponse{
+	return MoveTripDraftToPublishModelResponse{
 		ID: response.ID,
 	}, nil
 }

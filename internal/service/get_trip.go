@@ -26,13 +26,13 @@ type GetTripResponse struct {
 func (s *Service) GetTrip(
 	ctx context.Context,
 	request GetTripRequest,
-) (*GetTripResponse, error) {
+) (GetTripResponse, error) {
 	trip, err := s.Domain.GetTrip(ctx, domain.GetTripRequest(request))
 	if err != nil {
-		return nil, err
+		return GetTripResponse{}, err
 	}
 
-	return &GetTripResponse{
+	return GetTripResponse{
 		ID:             trip.ID,
 		ClientID:       trip.ClientID,
 		FromPoint:      trip.FromPoint,
