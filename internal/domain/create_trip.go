@@ -34,18 +34,18 @@ func (d Domain) CreateTrip(
 	ctx context.Context,
 	tx pgx.Tx,
 	req CreateTripRequest,
-) (*CreateTripResponse, error) {
+) (CreateTripResponse, error) {
 	if req.AvailableSeats < 1 {
-		return nil, fmt.Errorf("available seats: (%d): %w", req.AvailableSeats, apperr.ErrInvalidAvailableSeats)
+		return CreateTripResponse{}, fmt.Errorf("available seats: (%d): %w", req.AvailableSeats, apperr.ErrInvalidAvailableSeats)
 	}
 	if req.DepartureTime.Before(time.Now()) {
-		return nil, fmt.Errorf("departure time: (%s): %w", req.DepartureTime, apperr.ErrInvalidDepartureTime)
+		return CreateTripResponse{}, fmt.Errorf("departure time: (%s): %w", req.DepartureTime, apperr.ErrInvalidDepartureTime)
 	}
 	if req.FromPoint == req.ToPoint {
-		return nil, fmt.Errorf("from point: (%s), to point: (%s): %w", req.FromPoint, req.ToPoint, apperr.ErrInvalidPoints)
+		return CreateTripResponse{}, fmt.Errorf("from point: (%s), to point: (%s): %w", req.FromPoint, req.ToPoint, apperr.ErrInvalidPoints)
 	}
 	if req.ClientID == uuid.Nil {
-		return nil, fmt.Errorf("client id: (%s): %w", req.ClientID, apperr.ErrInvalidClientID)
+		return CreateTripResponse{}, fmt.Errorf("client id: (%s): %w", req.ClientID, apperr.ErrInvalidClientID)
 	}
 
 	tripID := uuid.New()
@@ -62,7 +62,7 @@ func (d Domain) CreateTrip(
 
 	createdTrip, err := d.Repository.CreateTrip(ctx, tx, trip)
 	if err != nil {
-		return nil, fmt.Errorf("failed create Trip, %w", err)
+		return CreateTripResponse{}, fmt.Errorf("failed create Trip, %w", err)
 	}
 
 	tripHistoryID := uuid.New()
@@ -76,10 +76,10 @@ func (d Domain) CreateTrip(
 
 	err = d.Repository.CreateTripHistory(ctx, tx, tripHistory)
 	if err != nil {
-		return nil, fmt.Errorf("failed create TripHistory, %w", err)
+		return CreateTripResponse{}, fmt.Errorf("failed create TripHistory, %w", err)
 	}
 
-	return &CreateTripResponse{
+	return CreateTripResponse{
 		ID:             createdTrip.ID,
 		ClientID:       createdTrip.ClientID,
 		FromPoint:      createdTrip.FromPoint,

@@ -145,5 +145,5 @@ func (r *RepoPg) Update(
 		log.Debug("db error", "err", err, "op", "Update")
 		return nil, apperr.ErrUpdateFailed
 	}
-	return &trip, nil
+	return &result, nil
 }

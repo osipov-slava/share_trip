@@ -32,7 +32,7 @@ type CreateTripResponse struct {
 func (s *Service) CreateTrip(
 	ctx context.Context,
 	request CreateTripRequest,
-) (*CreateTripResponse, error) {
+) (CreateTripResponse, error) {
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*CreateTripResponse, error) {
 		resp, err := s.Domain.CreateTrip(ctx, tx, domain.CreateTripRequest(request))
 		if err != nil {
@@ -52,8 +52,8 @@ func (s *Service) CreateTrip(
 	})
 
 	if err != nil {
-		return nil, fmt.Errorf("failed in transaction: %w", err)
+		return CreateTripResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
-	return response, nil
+	return *response, nil
 }
