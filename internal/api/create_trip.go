@@ -2,12 +2,13 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
 	"job4j.ru/share_trip/internal/apperr"
+	"job4j.ru/share_trip/internal/observability/logctx"
 	"job4j.ru/share_trip/internal/service"
 )
 
@@ -31,21 +32,47 @@ type CreateTripResponse struct {
 }
 
 func (s *Server) CreateTrip(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+
+	logger := logctx.Logger(ctx).With(
+		slog.String("server", "TripServer"),
+		slog.String("handler", "CreateTrip"),
+	)
+
 	var req CreateTripRequest
 	if err := c.BodyParser(&req); err != nil {
+		logger.Warn(
+			"create trip failed: invalid json body",
+			slog.Any("error", err),
+		)
 		return fiber.NewError(fiber.StatusBadRequest, "invalid JSON body")
 	}
+	if req.ClientID.String() == "" {
+		logger.Warn("create trip failed: client_id is required is required")
+		return fiber.NewError(fiber.StatusBadRequest, "from_point is required")
+	}
 	if req.FromPoint == "" {
+		logger.Warn("create trip failed: from_point is required")
 		return fiber.NewError(fiber.StatusBadRequest, "from_point is required")
 	}
 	if req.ToPoint == "" {
+		logger.Warn("create trip failed: to_point is required")
 		return fiber.NewError(fiber.StatusBadRequest, "to_point is required")
 	}
 
-	res, err := s.Service.CreateTrip(c.Context(),
+	logger = logger.With(
+		slog.String("client_id", req.ClientID.String()),
+	)
+	ctx = logctx.WithLogger(ctx, logger)
+	logger.Info("create trip request accepted")
+
+	res, err := s.Service.CreateTrip(ctx,
 		service.CreateTripRequest(req))
 	if err != nil {
-		log.Errorw("usecase.CreateTrip", err)
+		logger.Error(
+			"create trip failed",
+			slog.Any("error", err),
+		)
 		switch {
 		// 400
 		case errors.Is(err, apperr.ErrInvalidAvailableSeats):
@@ -62,5 +89,9 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 		}
 	}
 
+	logger.Info(
+		"create trip completed",
+		slog.String("trip_id", res.ID.String()),
+	)
 	return c.Status(fiber.StatusCreated).JSON(CreateTripResponse(res))
 }

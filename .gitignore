@@ -1,6 +1,9 @@
+coverage
 coverage.*
 .idea
 .vscode
 .gigaide
 .gigacode
 bin
+logs
+sharetrip.exe

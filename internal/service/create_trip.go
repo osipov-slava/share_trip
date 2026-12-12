@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"job4j.ru/share_trip/internal/domain"
+	"job4j.ru/share_trip/internal/observability/logctx"
 )
 
 type CreateTripRequest struct {
@@ -33,11 +35,32 @@ func (s *Service) CreateTrip(
 	ctx context.Context,
 	request CreateTripRequest,
 ) (CreateTripResponse, error) {
+	logger := logctx.Logger(ctx).With(
+		slog.String("service", "TripService"),
+		slog.String("operation", "CreateTrip"),
+		slog.String("client_id", request.ClientID.String()),
+	)
+	logger.Info("create trip started")
+
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*CreateTripResponse, error) {
+		txLogger := logger.With(
+			slog.String("layer", "transaction"),
+		)
+		txLogger.Info("transaction started")
+
 		resp, err := s.Domain.CreateTrip(ctx, tx, domain.CreateTripRequest(request))
 		if err != nil {
+			txLogger.Error(
+				"create trip usecase failed",
+				slog.Any("error", err),
+			)
 			return nil, err
 		}
+
+		txLogger.Info(
+			"transaction completed",
+			slog.String("trip_id", resp.ID.String()),
+		)
 
 		return &CreateTripResponse{
 			ID:             resp.ID,
@@ -52,8 +75,16 @@ func (s *Service) CreateTrip(
 	})
 
 	if err != nil {
+		logger.Error(
+			"create trip failed",
+			slog.Any("error", err),
+		)
 		return CreateTripResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
-	return *response, nil
+	logger.Info(
+		"create trip completed",
+		slog.String("trip_id", response.ID.String()),
+	)
+	return CreateTripResponse(*response), nil
 }

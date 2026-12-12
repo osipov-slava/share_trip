@@ -8,12 +8,25 @@ import (
 	"github.com/gofiber/fiber/v2"
 	config "job4j.ru/share_trip/configs"
 	"job4j.ru/share_trip/internal/api"
+	"job4j.ru/share_trip/internal/app"
 	"job4j.ru/share_trip/internal/db"
+	"job4j.ru/share_trip/internal/middleware"
 	"job4j.ru/share_trip/internal/repository"
 )
 
 func main() {
 	ctx := context.Background()
+
+	logger, logFile, err := app.NewLogger()
+	if err != nil {
+		panic(err)
+	}
+
+	defer func() {
+		if err := logFile.Close(); err != nil {
+			log.Printf("error closing log file: %v", err)
+		}
+	}()
 
 	cfg := db.Config{
 		Host:     config.Env("DB_HOST", "localhost"),
@@ -35,6 +48,7 @@ func main() {
 	server := api.NewServer(repo, pool)
 
 	app := fiber.New()
+	app.Use(middleware.Correlation(logger))
 	server.Route(app.Group("/api"))
 
 	port := config.EnvInt("APP_PORT", 8080)

@@ -39,7 +39,7 @@ func TestServer_MoveTripDraftToPublish(t *testing.T) {
 		require.NoError(t, tx.Commit(t.Context()))
 
 		// 2. Публикуем поездку
-		payloadPublish := api.MoveTripDraftToPublishModelRequest{
+		payloadPublish := api.MoveTripDraftToPublishRequest{
 			ID:       gotTrip.ID,
 			ClientID: gotTrip.ClientID,
 		}
@@ -49,7 +49,7 @@ func TestServer_MoveTripDraftToPublish(t *testing.T) {
 
 		respBodyPublish := readResponse(t, respPublish)
 
-		var gotPublish api.MoveTripDraftToPublishModelResponse
+		var gotPublish api.MoveTripDraftToPublishResponse
 		require.NoError(t, json.Unmarshal(respBodyPublish, &gotPublish))
 		require.NotEmpty(t, gotPublish.ID)
 	})
@@ -81,7 +81,7 @@ func TestServer_UserHasNoAccess_DraftToPublish(t *testing.T) {
 		require.NoError(t, tx.Commit(t.Context()))
 
 		// 2. Публикуем поездку
-		payloadPublish := api.MoveTripDraftToPublishModelRequest{
+		payloadPublish := api.MoveTripDraftToPublishRequest{
 			ID:       gotTrip.ID,
 			ClientID: uuid.New(),
 		}
@@ -118,7 +118,7 @@ func TestServer_ResourceNoExist_DraftToPublish(t *testing.T) {
 		require.NoError(t, tx.Commit(t.Context()))
 
 		// 2. Публикуем поездку
-		payloadPublish := api.MoveTripDraftToPublishModelRequest{
+		payloadPublish := api.MoveTripDraftToPublishRequest{
 			ID:       uuid.New(),
 			ClientID: gotTrip.ClientID,
 		}
@@ -156,7 +156,7 @@ func TestServer_NoCorrectCurrentStatus_DraftToPublish(t *testing.T) {
 		require.NoError(t, tx.Commit(t.Context()))
 
 		// 2. Публикуем поездку
-		payloadPublish := api.MoveTripDraftToPublishModelRequest{
+		payloadPublish := api.MoveTripDraftToPublishRequest{
 			ID:       gotTrip.ID,
 			ClientID: gotTrip.ClientID,
 		}
@@ -194,7 +194,7 @@ func TestServer_StatusWasChangedEarlier_DraftToPublish(t *testing.T) {
 		require.NoError(t, tx.Commit(t.Context()))
 
 		// 2. Публикуем поездку
-		payloadPublish := api.MoveTripDraftToPublishModelRequest{
+		payloadPublish := api.MoveTripDraftToPublishRequest{
 			ID:       gotTrip.ID,
 			ClientID: gotTrip.ClientID,
 		}

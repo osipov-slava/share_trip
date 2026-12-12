@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"job4j.ru/share_trip/internal/apperr"
+	"job4j.ru/share_trip/internal/observability/logctx"
 )
 
 type Trip struct {
@@ -54,6 +56,15 @@ func (r *RepoPg) CreateTrip(
 	tx pgx.Tx,
 	trip Trip,
 ) (*Trip, error) {
+	logger := logctx.Logger(ctx).With(
+		slog.String("layer", "repository"),
+		slog.String("repository", "TripRepository"),
+		slog.String("operation", "Create"),
+		slog.String("trip_id", trip.ID.String()),
+		slog.String("client_id", trip.ClientID.String()),
+	)
+	logger.Info("insert trip started")
+
 	var result Trip
 	err := tx.QueryRow(
 		ctx,
@@ -79,9 +90,14 @@ func (r *RepoPg) CreateTrip(
 		&result.CreatedAt,
 	)
 	if err != nil {
-		log.Debug("db error", "err", err, "op", "CreateTrip")
+		logger.Error(
+			"insert trip failed",
+			slog.Any("error", err),
+		)
 		return nil, apperr.ErrCreateFailed
 	}
+
+	logger.Info("insert trip completed")
 	return &result, nil
 }
 
