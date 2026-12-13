@@ -12,9 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"job4j.ru/share_trip/internal/api"
+	"job4j.ru/share_trip/internal/observability/metrics"
 	"job4j.ru/share_trip/internal/repository"
 )
 
@@ -24,6 +26,7 @@ var (
 	testPool      *pgxpool.Pool
 	testApp       *fiber.App
 	testServer    *api.Server
+	testRegistry  *prometheus.Registry
 	testContainer *postgres.PostgresContainer
 )
 
@@ -71,10 +74,16 @@ func TestMain(m *testing.M) {
 		log.Fatalf("create pgx pool: %v", err)
 	}
 
-	repo := repository.NewRepoPg(testPool)
-	testServer = api.NewServer(repo, testPool)
+	// Create isolated registry for tests
+	testRegistry = prometheus.NewRegistry()
+	met := metrics.New(testRegistry)
+
+	// Create repo and server with metrics
+	repo := repository.NewRepoPg(testPool, met)
+	testServer = api.NewServer(repo, testPool, testRegistry, met)
 
 	testApp = fiber.New()
+	testApp.Use(api.NewHTTPMetricsMiddleware(met))
 	testServer.Route(testApp.Group(""))
 
 	code := m.Run()

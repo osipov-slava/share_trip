@@ -23,7 +23,20 @@ func (r *RepoPg) CreateTripHistory(
 	tx pgx.Tx,
 	tripHistory TripHistory,
 ) error {
-	var result TripHistory
+	started := time.Now()
+	var result string
+	defer func() {
+		r.metrics.RepositoryQueryTotal.WithLabelValues(
+			"trip_history_create",
+			result,
+		).Inc()
+		r.metrics.RepositoryQueryDuration.WithLabelValues(
+			"trip_history_create",
+			result,
+		).Observe(time.Since(started).Seconds())
+	}()
+
+	var created TripHistory
 	err := tx.QueryRow(
 		ctx,
 		`INSERT INTO trip_history (id, trip_id, from_status, to_status, created_at)
@@ -35,15 +48,17 @@ func (r *RepoPg) CreateTripHistory(
 		tripHistory.ToStatus,
 		tripHistory.CreatedAt,
 	).Scan(
-		&result.ID,
-		&result.TripID,
-		&result.FromStatus,
-		&result.ToStatus,
-		&result.CreatedAt,
+		&created.ID,
+		&created.TripID,
+		&created.FromStatus,
+		&created.ToStatus,
+		&created.CreatedAt,
 	)
 	if err != nil {
+		result = "error"
 		log.Debug("db error", "err", err, "op", "CreateTripHistory")
 		return apperr.ErrCreateFailed
 	}
+	result = "success"
 	return nil
 }

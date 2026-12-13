@@ -23,7 +23,20 @@ func (r *RepoPg) CreateOutboxEvent(
 	tx pgx.Tx,
 	outboxEvent OutboxEvent,
 ) error {
-	var result OutboxEvent
+	started := time.Now()
+	var result string
+	defer func() {
+		r.metrics.RepositoryQueryTotal.WithLabelValues(
+			"outbox_event_create",
+			result,
+		).Inc()
+		r.metrics.RepositoryQueryDuration.WithLabelValues(
+			"outbox_event_create",
+			result,
+		).Observe(time.Since(started).Seconds())
+	}()
+
+	var created OutboxEvent
 	err := tx.QueryRow(
 		ctx,
 		`INSERT INTO outbox_event (id,event_name,aggregate_id,payload,created_at)
@@ -35,15 +48,17 @@ func (r *RepoPg) CreateOutboxEvent(
 		outboxEvent.Payload,
 		outboxEvent.CreatedAt,
 	).Scan(
-		&result.ID,
-		&result.EventName,
-		&result.AggregateID,
-		&result.Payload,
-		&result.CreatedAt,
+		&created.ID,
+		&created.EventName,
+		&created.AggregateID,
+		&created.Payload,
+		&created.CreatedAt,
 	)
 	if err != nil {
+		result = "error"
 		log.Debug("db error", "err", err, "op", "CreateOutboxEvent")
 		return apperr.ErrCreateFailed
 	}
+	result = "success"
 	return nil
 }

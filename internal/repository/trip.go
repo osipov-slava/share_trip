@@ -26,6 +26,19 @@ type Trip struct {
 }
 
 func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (*Trip, error) {
+	started := time.Now()
+	var result string
+	defer func() {
+		r.metrics.RepositoryQueryTotal.WithLabelValues(
+			"trip_get",
+			result,
+		).Inc()
+		r.metrics.RepositoryQueryDuration.WithLabelValues(
+			"trip_get",
+			result,
+		).Observe(time.Since(started).Seconds())
+	}()
+
 	var trip Trip
 	err := r.pool.QueryRow(
 		ctx,
@@ -43,11 +56,13 @@ func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (*Trip, error) {
 		&trip.CreatedAt,
 	)
 	if err != nil {
+		result = "error"
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
 		}
 		return nil, fmt.Errorf("querying trip %d: %w", id, err)
 	}
+	result = "success"
 	return &trip, nil
 }
 
@@ -65,7 +80,20 @@ func (r *RepoPg) CreateTrip(
 	)
 	logger.Info("insert trip started")
 
-	var result Trip
+	started := time.Now()
+	var result string
+	defer func() {
+		r.metrics.RepositoryQueryTotal.WithLabelValues(
+			"trip_create",
+			result,
+		).Inc()
+		r.metrics.RepositoryQueryDuration.WithLabelValues(
+			"trip_create",
+			result,
+		).Observe(time.Since(started).Seconds())
+	}()
+
+	var created Trip
 	err := tx.QueryRow(
 		ctx,
 		`INSERT INTO trips (id, client_id, from_point, to_point, departure_time, seats, status, created_at)
@@ -80,16 +108,17 @@ func (r *RepoPg) CreateTrip(
 		trip.Status,
 		trip.CreatedAt,
 	).Scan(
-		&result.ID,
-		&result.ClientID,
-		&result.FromPoint,
-		&result.ToPoint,
-		&result.DepartureTime,
-		&result.AvailableSeats,
-		&result.Status,
-		&result.CreatedAt,
+		&created.ID,
+		&created.ClientID,
+		&created.FromPoint,
+		&created.ToPoint,
+		&created.DepartureTime,
+		&created.AvailableSeats,
+		&created.Status,
+		&created.CreatedAt,
 	)
 	if err != nil {
+		result = "error"
 		logger.Error(
 			"insert trip failed",
 			slog.Any("error", err),
@@ -97,8 +126,9 @@ func (r *RepoPg) CreateTrip(
 		return nil, apperr.ErrCreateFailed
 	}
 
+	result = "success"
 	logger.Info("insert trip completed")
-	return &result, nil
+	return &created, nil
 }
 
 func (r *RepoPg) GetForUpdateByID(
@@ -106,6 +136,19 @@ func (r *RepoPg) GetForUpdateByID(
 	tx pgx.Tx,
 	id uuid.UUID,
 ) (*Trip, error) {
+	started := time.Now()
+	var result string
+	defer func() {
+		r.metrics.RepositoryQueryTotal.WithLabelValues(
+			"trip_get_for_update",
+			result,
+		).Inc()
+		r.metrics.RepositoryQueryDuration.WithLabelValues(
+			"trip_get_for_update",
+			result,
+		).Observe(time.Since(started).Seconds())
+	}()
+
 	var trip Trip
 	err := tx.QueryRow(
 		ctx,
@@ -124,12 +167,14 @@ func (r *RepoPg) GetForUpdateByID(
 		&trip.CreatedAt,
 	)
 	if err != nil {
+		result = "error"
 		log.Debug("db error", "err", err, "op", "GetForUpdateByID")
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
 		}
 		return nil, apperr.ErrUpdateFailed
 	}
+	result = "success"
 	return &trip, nil
 }
 
@@ -138,7 +183,20 @@ func (r *RepoPg) Update(
 	tx pgx.Tx,
 	trip Trip,
 ) (*Trip, error) {
-	var result Trip
+	started := time.Now()
+	var result string
+	defer func() {
+		r.metrics.RepositoryQueryTotal.WithLabelValues(
+			"trip_update",
+			result,
+		).Inc()
+		r.metrics.RepositoryQueryDuration.WithLabelValues(
+			"trip_update",
+			result,
+		).Observe(time.Since(started).Seconds())
+	}()
+
+	var updatedTrip Trip
 	err := tx.QueryRow(
 		ctx,
 		`UPDATE trips
@@ -148,18 +206,20 @@ func (r *RepoPg) Update(
 		trip.ID,
 		trip.Status,
 	).Scan(
-		&result.ID,
-		&result.ClientID,
-		&result.FromPoint,
-		&result.ToPoint,
-		&result.DepartureTime,
-		&result.AvailableSeats,
-		&result.Status,
-		&result.CreatedAt,
+		&updatedTrip.ID,
+		&updatedTrip.ClientID,
+		&updatedTrip.FromPoint,
+		&updatedTrip.ToPoint,
+		&updatedTrip.DepartureTime,
+		&updatedTrip.AvailableSeats,
+		&updatedTrip.Status,
+		&updatedTrip.CreatedAt,
 	)
 	if err != nil {
+		result = "error"
 		log.Debug("db error", "err", err, "op", "Update")
 		return nil, apperr.ErrUpdateFailed
 	}
-	return &result, nil
+	result = "success"
+	return &updatedTrip, nil
 }

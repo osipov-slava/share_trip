@@ -25,6 +25,14 @@ func (s *Service) MoveTripDraftToPublish(
 	ctx context.Context,
 	request MoveTripDraftToPublishModelRequest,
 ) (MoveTripDraftToPublishModelResponse, error) {
+	started := time.Now()
+	var result string
+	defer func() {
+		s.Metrics.TripPublishTotal.WithLabelValues(result).Inc()
+		s.Metrics.TripPublishDuration.WithLabelValues(result).
+			Observe(time.Since(started).Seconds())
+	}()
+
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*MoveTripDraftToPublishModelResponse, error) {
 		resp, tripHistoryID, err := s.Domain.MoveTripDraftToPublish(ctx, tx, domain.MoveTripDraftToPublishRequest(request))
 		if err != nil {
@@ -59,9 +67,11 @@ func (s *Service) MoveTripDraftToPublish(
 	})
 
 	if err != nil {
+		result = "error"
 		return MoveTripDraftToPublishModelResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
+	result = "success"
 	return MoveTripDraftToPublishModelResponse{
 		ID: response.ID,
 	}, nil

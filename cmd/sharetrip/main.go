@@ -6,11 +6,15 @@ import (
 	"log"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/adaptor"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	config "job4j.ru/share_trip/configs"
 	"job4j.ru/share_trip/internal/api"
 	"job4j.ru/share_trip/internal/app"
 	"job4j.ru/share_trip/internal/db"
 	"job4j.ru/share_trip/internal/middleware"
+	"job4j.ru/share_trip/internal/observability/metrics"
 	"job4j.ru/share_trip/internal/repository"
 )
 
@@ -28,6 +32,11 @@ func main() {
 		}
 	}()
 
+	// Prometheus
+	registry := prometheus.NewRegistry()
+	m := metrics.New(registry)
+
+	//DB
 	cfg := db.Config{
 		Host:     config.Env("DB_HOST", "localhost"),
 		Port:     config.EnvInt("DB_PORT", 6543),
@@ -43,13 +52,21 @@ func main() {
 	}
 	defer pool.Close()
 
-	repo := repository.NewRepoPg(pool)
+	repo := repository.NewRepoPg(pool, m)
 
-	server := api.NewServer(repo, pool)
+	//Server
+	server := api.NewServer(repo, pool, registry, m)
 
-	app := fiber.New()
+	app := fiber.New(fiber.Config{
+		EnablePrintRoutes: true,
+	})
 	app.Use(middleware.Correlation(logger))
+	app.Use(api.NewHTTPMetricsMiddleware(m))
+
 	server.Route(app.Group("/api"))
+
+	// /metrics endpoint (outside /api group)
+	app.Get("/metrics", adaptor.HTTPHandler(promhttp.HandlerFor(registry, promhttp.HandlerOpts{})))
 
 	port := config.EnvInt("APP_PORT", 8080)
 	addr := fmt.Sprintf(":%d", port)

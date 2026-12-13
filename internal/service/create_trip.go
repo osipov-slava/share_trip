@@ -42,6 +42,14 @@ func (s *Service) CreateTrip(
 	)
 	logger.Info("create trip started")
 
+	started := time.Now()
+	var result string
+	defer func() {
+		s.Metrics.TripCreateTotal.WithLabelValues(result).Inc()
+		s.Metrics.TripCreateDuration.WithLabelValues(result).
+			Observe(time.Since(started).Seconds())
+	}()
+
 	response, err := tx(ctx, s.Pool, func(tx pgx.Tx) (*CreateTripResponse, error) {
 		txLogger := logger.With(
 			slog.String("layer", "transaction"),
@@ -75,6 +83,7 @@ func (s *Service) CreateTrip(
 	})
 
 	if err != nil {
+		result = "error"
 		logger.Error(
 			"create trip failed",
 			slog.Any("error", err),
@@ -82,6 +91,7 @@ func (s *Service) CreateTrip(
 		return CreateTripResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
+	result = "success"
 	logger.Info(
 		"create trip completed",
 		slog.String("trip_id", response.ID.String()),
