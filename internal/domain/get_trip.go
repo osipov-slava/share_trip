@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
 )
 
 type GetTripRequest struct {
@@ -26,6 +27,10 @@ func (d Domain) GetTrip(
 	ctx context.Context,
 	req GetTripRequest,
 ) (GetTripResponse, error) {
+	tracer := otel.Tracer("TripUsecase")
+	ctx, span := tracer.Start(ctx, "TripUsecase.GetTrip")
+	defer span.End()
+
 	trip, err := d.Repository.GetTrip(ctx, req.TripID)
 	if err != nil {
 		return GetTripResponse{}, err

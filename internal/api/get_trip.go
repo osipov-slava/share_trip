@@ -7,6 +7,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/service"
 )
@@ -27,6 +30,11 @@ type GetTripResponse struct {
 }
 
 func (s *Server) GetTrip(c *fiber.Ctx) error {
+	tracer := otel.Tracer("trip-api")
+	ctx, span := tracer.Start(c.UserContext(), "GetTripHandler")
+	defer span.End()
+	c.Set("trace-id", span.SpanContext().TraceID().String())
+
 	tripID := c.Query("id")
 	if tripID == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "id is required")
@@ -36,11 +44,17 @@ func (s *Server) GetTrip(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid id")
 	}
 
-	res, err := s.Service.GetTrip(c.Context(),
+	span.SetAttributes(
+		attribute.String("trip_id", tripID),
+	)
+
+	res, err := s.Service.GetTrip(ctx,
 		service.GetTripRequest{
 			TripID: tripUUID,
 		})
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		log.Errorw("usecase.GetTrip", err)
 		switch {
 		//404

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.opentelemetry.io/otel"
 	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/observability/logctx"
 	"job4j.ru/share_trip/internal/repository"
@@ -43,6 +44,10 @@ func (d Domain) CreateTrip(
 		slog.String("client_id", req.ClientID.String()),
 	)
 	logger.Info("create trip usecase started")
+
+	tracer := otel.Tracer("TripUsecase")
+	ctx, span := tracer.Start(ctx, "TripUsecase.CreateTrip")
+	defer span.End()
 
 	if req.AvailableSeats < 1 {
 		logger.Error(

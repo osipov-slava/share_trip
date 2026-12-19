@@ -10,6 +10,8 @@ import (
 	"github.com/gofiber/fiber/v2/log"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/observability/logctx"
 )
@@ -26,6 +28,10 @@ type Trip struct {
 }
 
 func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (*Trip, error) {
+	tracer := otel.Tracer("TripRepository")
+	ctx, span := tracer.Start(ctx, "TripRepository.GetByID")
+	defer span.End()
+
 	started := time.Now()
 	var result string
 	defer func() {
@@ -80,6 +86,10 @@ func (r *RepoPg) CreateTrip(
 	)
 	logger.Info("insert trip started")
 
+	tracer := otel.Tracer("TripRepository")
+	ctx, span := tracer.Start(ctx, "TripRepository.CreateTrip")
+	defer span.End()
+
 	started := time.Now()
 	var result string
 	defer func() {
@@ -125,6 +135,10 @@ func (r *RepoPg) CreateTrip(
 		)
 		return nil, apperr.ErrCreateFailed
 	}
+
+	span.SetAttributes(
+		attribute.String("created_trip_id", created.ID.String()),
+	)
 
 	result = "success"
 	logger.Info("insert trip completed")

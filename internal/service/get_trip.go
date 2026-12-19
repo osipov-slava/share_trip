@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/domain"
 )
 
@@ -27,8 +29,13 @@ func (s *Service) GetTrip(
 	ctx context.Context,
 	request GetTripRequest,
 ) (GetTripResponse, error) {
+	ctx, span := otel.Tracer("TripService").Start(ctx, "TripService.GetTrip")
+	defer span.End()
+
 	trip, err := s.Domain.GetTrip(ctx, domain.GetTripRequest(request))
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		return GetTripResponse{}, err
 	}
 

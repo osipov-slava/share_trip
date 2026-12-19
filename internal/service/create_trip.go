@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/domain"
 	"job4j.ru/share_trip/internal/observability/logctx"
 )
@@ -41,6 +43,9 @@ func (s *Service) CreateTrip(
 		slog.String("client_id", request.ClientID.String()),
 	)
 	logger.Info("create trip started")
+
+	ctx, span := otel.Tracer("TripService").Start(ctx, "TripService.CreateTrip")
+	defer span.End()
 
 	started := time.Now()
 	var result string
@@ -84,6 +89,8 @@ func (s *Service) CreateTrip(
 
 	if err != nil {
 		result = "error"
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		logger.Error(
 			"create trip failed",
 			slog.Any("error", err),

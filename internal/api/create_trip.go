@@ -7,6 +7,9 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/observability/logctx"
 	"job4j.ru/share_trip/internal/service"
@@ -39,6 +42,11 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 		slog.String("handler", "CreateTrip"),
 	)
 
+	tracer := otel.Tracer("trip-api")
+	ctx, span := tracer.Start(c.UserContext(), "CreateTripHandler")
+	defer span.End()
+	c.Set("trace-id", span.SpanContext().TraceID().String())
+
 	var req CreateTripRequest
 	if err := c.BodyParser(&req); err != nil {
 		logger.Warn(
@@ -60,6 +68,10 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "to_point is required")
 	}
 
+	span.SetAttributes(
+		attribute.String("client_id", req.ClientID.String()),
+	)
+
 	logger = logger.With(
 		slog.String("client_id", req.ClientID.String()),
 	)
@@ -69,6 +81,8 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 	res, err := s.Service.CreateTrip(ctx,
 		service.CreateTripRequest(req))
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		logger.Error(
 			"create trip failed",
 			slog.Any("error", err),
@@ -89,6 +103,9 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 		}
 	}
 
+	span.SetAttributes(
+		attribute.String("trip_id", res.ID.String()),
+	)
 	logger.Info(
 		"create trip completed",
 		slog.String("trip_id", res.ID.String()),

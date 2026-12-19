@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/domain"
 	"job4j.ru/share_trip/internal/repository"
 )
@@ -25,6 +27,9 @@ func (s *Service) MoveTripDraftToPublish(
 	ctx context.Context,
 	request MoveTripDraftToPublishModelRequest,
 ) (MoveTripDraftToPublishModelResponse, error) {
+	ctx, span := otel.Tracer("TripService").Start(ctx, "TripService.PublishTrip")
+	defer span.End()
+
 	started := time.Now()
 	var result string
 	defer func() {
@@ -68,6 +73,8 @@ func (s *Service) MoveTripDraftToPublish(
 
 	if err != nil {
 		result = "error"
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		return MoveTripDraftToPublishModelResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 

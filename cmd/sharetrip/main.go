@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
@@ -15,12 +17,14 @@ import (
 	"job4j.ru/share_trip/internal/db"
 	"job4j.ru/share_trip/internal/middleware"
 	"job4j.ru/share_trip/internal/observability/metrics"
+	"job4j.ru/share_trip/internal/observability/tracing"
 	"job4j.ru/share_trip/internal/repository"
 )
 
 func main() {
 	ctx := context.Background()
 
+	// Logger
 	logger, logFile, err := app.NewLogger()
 	if err != nil {
 		panic(err)
@@ -29,6 +33,29 @@ func main() {
 	defer func() {
 		if err := logFile.Close(); err != nil {
 			log.Printf("error closing log file: %v", err)
+		}
+	}()
+
+	// OpenTelemetry
+	tp, err := tracing.NewProvider(ctx, tracing.Config{
+		ServiceName:    "share-trip",
+		ServiceVersion: "1.0.0",
+		Environment:    "local",
+		Endpoint:       "localhost:4319",
+	})
+	if err != nil {
+		logger.Error("init tracing failed", "error", err)
+		os.Exit(1)
+	}
+
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			5*time.Second,
+		)
+		defer cancel()
+		if err := tp.Shutdown(shutdownCtx); err != nil {
+			logger.Error("shutdown tracing failed", "error", err)
 		}
 	}()
 
@@ -60,6 +87,7 @@ func main() {
 	app := fiber.New(fiber.Config{
 		EnablePrintRoutes: true,
 	})
+	app.Use(tracing.NewFiberMiddleware())
 	app.Use(middleware.Correlation(logger))
 	app.Use(api.NewHTTPMetricsMiddleware(m))
 
