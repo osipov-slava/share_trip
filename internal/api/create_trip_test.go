@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"job4j.ru/share_trip/internal/api"
 	"job4j.ru/share_trip/internal/domain"
@@ -15,7 +14,6 @@ import (
 func TestServer_CreateTrip(t *testing.T) {
 	t.Run("success - создание поездки", func(t *testing.T) {
 		payload := api.CreateTripRequest{
-			ClientID:  uuid.New(),
 			FromPoint: "From City(CreateTrip)",
 			ToPoint:   "To City",
 			// Глубина разрядов после точки отличается в приложении и БД
@@ -31,7 +29,6 @@ func TestServer_CreateTrip(t *testing.T) {
 		var got api.CreateTripResponse
 		require.NoError(t, json.Unmarshal(respBody, &got))
 
-		require.Equal(t, payload.ClientID, got.ClientID)
 		require.Equal(t, payload.FromPoint, got.FromPoint)
 		require.Equal(t, payload.ToPoint, got.ToPoint)
 		require.Equal(t, payload.DepartureTime.UTC(), got.DepartureTime.UTC())

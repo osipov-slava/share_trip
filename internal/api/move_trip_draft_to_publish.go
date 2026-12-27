@@ -10,12 +10,12 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/apperr"
+	"job4j.ru/share_trip/internal/middleware"
 	"job4j.ru/share_trip/internal/service"
 )
 
 type MoveTripDraftToPublishRequest struct {
-	ID       uuid.UUID `json:"id"`
-	ClientID uuid.UUID `json:"client_id"`
+	ID uuid.UUID `json:"id"`
 }
 
 type MoveTripDraftToPublishResponse struct {
@@ -28,6 +28,13 @@ func (s *Server) MoveTripDraftToPublish(c *fiber.Ctx) error {
 	defer span.End()
 	c.Set("trace-id", span.SpanContext().TraceID().String())
 
+	// Получить ИД клиента из Claim
+	claims, err := middleware.ClaimsFromContext(c)
+	if err != nil {
+		return err
+	}
+	clientID := uuid.MustParse(claims.Subject)
+
 	var req MoveTripDraftToPublishRequest
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid JSON body")
@@ -35,11 +42,14 @@ func (s *Server) MoveTripDraftToPublish(c *fiber.Ctx) error {
 
 	span.SetAttributes(
 		attribute.String("trip_id", req.ID.String()),
-		attribute.String("client_id", req.ClientID.String()),
+		attribute.String("client_id", clientID.String()),
 	)
 
 	res, err := s.Service.MoveTripDraftToPublish(ctx,
-		service.MoveTripDraftToPublishModelRequest(req))
+		service.MoveTripDraftToPublishModelRequest{
+			ID:       req.ID,
+			ClientID: clientID,
+		})
 
 	if err != nil {
 		span.RecordError(err)

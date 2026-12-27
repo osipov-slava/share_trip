@@ -28,7 +28,7 @@ func TestServerSetup(pool *pgxpool.Pool) (*fiber.App, *prometheus.Registry, func
 	repo := repository.NewRepoPg(pool, m)
 
 	// 4. Create server with this registry and metrics
-	server := NewServer(repo, pool, registry, m)
+	server := NewServer(repo, pool, registry, m, "sharetrip-api")
 
 	// 5. Create fiber app
 	app := fiber.New()

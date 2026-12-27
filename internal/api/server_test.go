@@ -16,6 +16,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"job4j.ru/share_trip/internal/api"
+	"job4j.ru/share_trip/internal/middleware"
 	"job4j.ru/share_trip/internal/observability/metrics"
 	"job4j.ru/share_trip/internal/repository"
 )
@@ -80,10 +81,11 @@ func TestMain(m *testing.M) {
 
 	// Create repo and server with metrics
 	repo := repository.NewRepoPg(testPool, met)
-	testServer = api.NewServer(repo, testPool, testRegistry, met)
+	testServer = api.NewServer(repo, testPool, testRegistry, met, "sharetrip-api")
 
 	testApp = fiber.New()
 	testApp.Use(api.NewHTTPMetricsMiddleware(met))
+	testApp.Use(testKeycloakMiddleware())
 	testServer.Route(testApp.Group(""))
 
 	code := m.Run()
@@ -120,4 +122,25 @@ func waitReady(db *sql.DB) {
 	}
 
 	log.Fatalf("database is not ready after timeout")
+}
+
+func testKeycloakMiddleware() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		testClientID := c.Get("X-Test-Client-ID", "00000000-0000-0000-0000-000000000001")
+		claims := &middleware.KeycloakClaims{
+			Subject:           testClientID,
+			PreferredUsername: "testuser",
+			Email:             "test@example.com",
+			AuthorizedParty:   "sharetrip-api",
+			ResourceAccess: map[string]struct {
+				Roles []string `json:"roles"`
+			}{
+				"sharetrip-api": {
+					Roles: []string{"client"},
+				},
+			},
+		}
+		c.Locals(middleware.KeycloakClaimsKey, claims)
+		return c.Next()
+	}
 }

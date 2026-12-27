@@ -11,12 +11,12 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"job4j.ru/share_trip/internal/apperr"
+	"job4j.ru/share_trip/internal/middleware"
 	"job4j.ru/share_trip/internal/observability/logctx"
 	"job4j.ru/share_trip/internal/service"
 )
 
 type CreateTripRequest struct {
-	ClientID       uuid.UUID `json:"client_id"`
 	FromPoint      string    `json:"from_point"`
 	ToPoint        string    `json:"to_point"`
 	DepartureTime  time.Time `json:"departure_time"`
@@ -47,6 +47,14 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 	defer span.End()
 	c.Set("trace-id", span.SpanContext().TraceID().String())
 
+	// Получить ИД клиента из Claim
+	claims, err := middleware.ClaimsFromContext(c)
+	if err != nil {
+		return err
+	}
+	clientID := uuid.MustParse(claims.Subject)
+
+	// Остальные данные из POST body
 	var req CreateTripRequest
 	if err := c.BodyParser(&req); err != nil {
 		logger.Warn(
@@ -55,7 +63,9 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, "invalid JSON body")
 	}
-	if req.ClientID.String() == "" {
+
+	// Валидация
+	if clientID.String() == "" {
 		logger.Warn("create trip failed: client_id is required is required")
 		return fiber.NewError(fiber.StatusBadRequest, "from_point is required")
 	}
@@ -69,17 +79,23 @@ func (s *Server) CreateTrip(c *fiber.Ctx) error {
 	}
 
 	span.SetAttributes(
-		attribute.String("client_id", req.ClientID.String()),
+		attribute.String("client_id", clientID.String()),
 	)
 
 	logger = logger.With(
-		slog.String("client_id", req.ClientID.String()),
+		slog.String("client_id", clientID.String()),
 	)
 	ctx = logctx.WithLogger(ctx, logger)
 	logger.Info("create trip request accepted")
 
 	res, err := s.Service.CreateTrip(ctx,
-		service.CreateTripRequest(req))
+		service.CreateTripRequest{
+			ClientID:       clientID,
+			FromPoint:      req.FromPoint,
+			ToPoint:        req.ToPoint,
+			DepartureTime:  req.DepartureTime,
+			AvailableSeats: req.AvailableSeats,
+		})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())

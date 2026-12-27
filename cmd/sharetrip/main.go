@@ -63,6 +63,9 @@ func main() {
 	registry := prometheus.NewRegistry()
 	m := metrics.New(registry)
 
+	// Keycloak
+	keycloakClientID := config.Env("KEYCLOAK_CLIENT_ID", "sharetrip-api")
+
 	//DB
 	cfg := db.Config{
 		Host:     config.Env("DB_HOST", "localhost"),
@@ -82,7 +85,7 @@ func main() {
 	repo := repository.NewRepoPg(pool, m)
 
 	//Server
-	server := api.NewServer(repo, pool, registry, m)
+	server := api.NewServer(repo, pool, registry, m, keycloakClientID)
 
 	app := fiber.New(fiber.Config{
 		EnablePrintRoutes: true,
@@ -90,6 +93,13 @@ func main() {
 	app.Use(tracing.NewFiberMiddleware())
 	app.Use(middleware.Correlation(logger))
 	app.Use(api.NewHTTPMetricsMiddleware(m))
+	app.Use(middleware.KeycloakRefreshTokenMiddleware(
+		middleware.KeycloakConfig{
+			Issuer:       config.Env("KEYCLOAK_ISSUER", "http://localhost:8087/realms/sharetrip"),
+			ClientID:     keycloakClientID,
+			ClientSecret: config.Env("KEYCLOAK_CLIENT_SECRET", "uBf11le5WtAlLKa68RML8ye5m1nhEBMy"),
+		},
+	))
 
 	server.Route(app.Group("/api"))
 

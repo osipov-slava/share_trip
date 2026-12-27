@@ -32,6 +32,27 @@ func doRequest(t *testing.T, app *fiber.App, method, url string, body interface{
 	return resp
 }
 
+// doRequestWithClientID отправляет JSON-запрос с указанным client_id в заголовке X-Test-Client-ID.
+func doRequestWithClientID(t *testing.T, app *fiber.App, method, url string, body interface{}, clientID string) *http.Response {
+	t.Helper()
+
+	payload, err := json.Marshal(body)
+	require.NoError(t, err)
+
+	req, err := http.NewRequest(method, url, bytes.NewReader(payload))
+	require.NoError(t, err)
+	req.Host = "localhost"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Test-Client-ID", clientID)
+
+	resp, err := app.Test(req, -1)
+	require.NoError(t, err)
+
+	t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
+
+	return resp
+}
+
 // readResponse читает и возвращает тело ответа.
 func readResponse(t *testing.T, resp *http.Response) []byte {
 	t.Helper()

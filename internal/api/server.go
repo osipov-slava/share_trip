@@ -10,12 +10,13 @@ import (
 )
 
 type Server struct {
-	Repository *repository.RepoPg
-	Service    *service.Service
-	registry   *prometheus.Registry
+	Repository       *repository.RepoPg
+	Service          *service.Service
+	registry         *prometheus.Registry
+	keycloakClientID string
 }
 
-func NewServer(repo *repository.RepoPg, pool *pgxpool.Pool, registry *prometheus.Registry, m *metrics.Metrics) *Server {
+func NewServer(repo *repository.RepoPg, pool *pgxpool.Pool, registry *prometheus.Registry, m *metrics.Metrics, keycloakClientID string) *Server {
 	dom := &domain.Domain{
 		Repository: repo,
 	}
@@ -26,8 +27,9 @@ func NewServer(repo *repository.RepoPg, pool *pgxpool.Pool, registry *prometheus
 		Metrics:    m,
 	}
 	return &Server{
-		Repository: repo,
-		Service:    svc,
-		registry:   registry,
+		Repository:       repo,
+		Service:          svc,
+		registry:         registry,
+		keycloakClientID: keycloakClientID,
 	}
 }
