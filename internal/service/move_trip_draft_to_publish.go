@@ -10,7 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
+	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/domain"
+	"job4j.ru/share_trip/internal/observability/metrics"
 	"job4j.ru/share_trip/internal/repository"
 )
 
@@ -72,13 +74,13 @@ func (s *Service) MoveTripDraftToPublish(
 	})
 
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		return MoveTripDraftToPublishModelResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
-	result = "success"
+	result = metrics.Success
 	return MoveTripDraftToPublishModelResponse{
 		ID: response.ID,
 	}, nil

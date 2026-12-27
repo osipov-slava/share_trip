@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"job4j.ru/share_trip/internal/apperr"
+	"job4j.ru/share_trip/internal/observability/metrics"
 )
 
 type OutboxEvent struct {
@@ -55,10 +56,10 @@ func (r *RepoPg) CreateOutboxEvent(
 		&created.CreatedAt,
 	)
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(apperr.ErrCreateFailed)
 		log.Debug("db error", "err", err, "op", "CreateOutboxEvent")
 		return apperr.ErrCreateFailed
 	}
-	result = "success"
+	result = metrics.Success
 	return nil
 }

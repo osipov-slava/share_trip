@@ -10,8 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
+	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/domain"
 	"job4j.ru/share_trip/internal/observability/logctx"
+	"job4j.ru/share_trip/internal/observability/metrics"
 )
 
 type CreateTripRequest struct {
@@ -88,7 +90,7 @@ func (s *Service) CreateTrip(
 	})
 
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 		logger.Error(
@@ -98,7 +100,7 @@ func (s *Service) CreateTrip(
 		return CreateTripResponse{}, fmt.Errorf("failed in transaction: %w", err)
 	}
 
-	result = "success"
+	result = metrics.Success
 	logger.Info(
 		"create trip completed",
 		slog.String("trip_id", response.ID.String()),

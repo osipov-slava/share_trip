@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"job4j.ru/share_trip/internal/apperr"
 	"job4j.ru/share_trip/internal/observability/logctx"
+	"job4j.ru/share_trip/internal/observability/metrics"
 )
 
 type Trip struct {
@@ -62,7 +63,7 @@ func (r *RepoPg) GetTrip(ctx context.Context, id uuid.UUID) (*Trip, error) {
 		&trip.CreatedAt,
 	)
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(apperr.ErrNotFound)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
 		}
@@ -128,7 +129,7 @@ func (r *RepoPg) CreateTrip(
 		&created.CreatedAt,
 	)
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(apperr.ErrCreateFailed)
 		logger.Error(
 			"insert trip failed",
 			slog.Any("error", err),
@@ -181,7 +182,7 @@ func (r *RepoPg) GetForUpdateByID(
 		&trip.CreatedAt,
 	)
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(apperr.ErrNotFound)
 		log.Debug("db error", "err", err, "op", "GetForUpdateByID")
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("trip %d not found: %w", id, apperr.ErrNotFound)
@@ -230,10 +231,10 @@ func (r *RepoPg) Update(
 		&updatedTrip.CreatedAt,
 	)
 	if err != nil {
-		result = "error"
+		result = apperr.GetErrGroup(apperr.ErrUpdateFailed)
 		log.Debug("db error", "err", err, "op", "Update")
 		return nil, apperr.ErrUpdateFailed
 	}
-	result = "success"
+	result = metrics.Success
 	return &updatedTrip, nil
 }

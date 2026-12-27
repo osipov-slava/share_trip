@@ -5,6 +5,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 )
 
+const Success string = "success"
+
 type Metrics struct {
 	HTTPRequestTotal    *prometheus.CounterVec
 	HTTPRequestDuration *prometheus.HistogramVec
